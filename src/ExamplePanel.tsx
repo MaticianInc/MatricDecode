@@ -13,11 +13,53 @@ function isKeyFrame(buf: Uint8Array): boolean {
   return false;
 }
 
+// const HEIGHT_SRC = 6800;
+const WIDTH_SRC = 1120;
+const CAM_H = 1360;
+const CAM_W = 1120;
+const PATTERN = 4;
+const TILE_H = CAM_H / PATTERN;
+const TILE_W = CAM_W / PATTERN;
+
+/**
+ * Convert ImageData (RGBA) of one 1120×6800 tiled frame
+ * into an array[5] of Uint8ClampedArray for five 1120×1360 frames.
+ */
+export function untileRGBA(src: ImageData): Uint8ClampedArray[] {
+  const dst = Array.from({ length: 5 }, () => new Uint8ClampedArray(CAM_W * CAM_H * 4));
+
+  const s = src.data;
+  for (let cam = 0; cam < 5; cam++) {
+    const d = dst[cam];
+    for (let r = 0; r < CAM_H; r++) {
+      const blockRow = r & 3;                // r % 4
+      const rowBase  = Math.floor(r / 4);
+
+      for (let c = 0; c < CAM_W; c++) {
+        const blockCol = c & 3;              // c % 4
+        const colBase  = Math.floor(c / 4);
+
+        const srcR = cam * CAM_H + blockRow * TILE_H + rowBase;
+        const srcC = blockCol * TILE_W + colBase;
+
+        const si = (srcR * WIDTH_SRC + srcC) << 2;        // *4
+        const di = (r * CAM_W + c) << 2;
+
+        d![di    ] = s[si    ]!;
+        d![di + 1] = s[si + 1]!;
+        d![di + 2] = s[si + 2]!;
+        d![di + 3] = 255;       // opaque
+      }
+    }
+  }
+  return dst;
+}
 
 function H264VideoPanel({ context }: { context: PanelExtensionContext }): ReactElement {
   const [messages, setMessages] = useState<Immutable<MessageEvent[]>>();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const decoderRef = useRef<VideoDecoder | null>(null);
+  const canvases = Array.from({ length: 5 }, () => useRef<HTMLCanvasElement>(null));
+  const [gotKey, setGotKey] = useState(false);
 
   // 1. Subscribe and collect messages
   useLayoutEffect(() => {
@@ -35,11 +77,27 @@ function H264VideoPanel({ context }: { context: PanelExtensionContext }): ReactE
     if (!("VideoDecoder" in window)) return;
     decoderRef.current = new VideoDecoder({
       output: (frame) => {
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        canvas.width = frame.codedWidth;
-        canvas.height = frame.codedHeight;
-        canvas.getContext("2d")?.drawImage(frame, 0, 0);
+        // 1. draw tiled frame to hidden canvas
+          tmp.width  = frame.codedWidth;
+          tmp.height = frame.codedHeight;
+          tctx.drawImage(frame, 0, 0);
+
+          // 2. untile into five RGBA planes
+          const planes = untileRGBA(tctx.getImageData(0, 0, tmp.width, tmp.height));
+
+          // 3. blit each plane into its own visible canvas
+          planes.forEach((pix, i) => {
+            const cv = canvases[i]!.current;
+            if (!cv) return;
+            cv.width  = CAM_W;   // 1120
+            cv.height = CAM_H;   // 1360
+            cv.getContext("2d")!.putImageData(
+              new ImageData(pix, CAM_W, CAM_H),
+              0,
+              0
+            );
+          });
+
         frame.close();
       },
       error: (e) => console.error(e),
@@ -47,6 +105,8 @@ function H264VideoPanel({ context }: { context: PanelExtensionContext }): ReactE
     const cfg: VideoDecoderConfig = {
       codec: "avc1.42E01E",          // Baseline, level 3.0: common for ROS cameras
     };
+    const tmp = document.createElement("canvas");
+    const tctx = tmp.getContext("2d")!;
 
     const { supported, config } = await VideoDecoder.isConfigSupported(cfg);
     console.log("Supported?", supported, config);
@@ -74,19 +134,24 @@ function H264VideoPanel({ context }: { context: PanelExtensionContext }): ReactE
         data: Uint8Array;
         timestamp: { sec: number; nsec: number };
       };
+      const isKey = isKeyFrame(data);
+      if (!gotKey && !isKey) continue;
+      setGotKey(true);
       const chunk = new EncodedVideoChunk({
-        type: isKeyFrame(data) ? "key" : "delta",
+        type: isKey ? "key" : "delta",
         timestamp: timestamp.sec * 1_000_000 + Math.round(timestamp.nsec / 1_000),
         data,
       });
+      console.log("Decoding");
       decoderRef.current.decode(chunk);
     }
   }, [messages]);
 
   return (
-    <div style={{ padding: "1rem" }}>
-      <h2>H.264 Video Panel</h2>
-      <canvas ref={canvasRef} style={{ maxWidth: "100%" }} />
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8, padding: "1rem" }}>
+      {canvases.map((ref, i) => (
+        <canvas key={i} ref={ref} style={{ width: "100%", height: "auto", border: "1px solid #555" }} />
+      ))}
     </div>
   );
 }
