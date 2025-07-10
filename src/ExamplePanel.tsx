@@ -150,7 +150,28 @@ function H264VideoPanel({ context }: { context: PanelExtensionContext }): ReactE
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8, padding: "1rem" }}>
       {canvases.map((ref, i) => (
-        <canvas key={i} ref={ref} style={{ width: "100%", height: "auto", border: "1px solid #555" }} />
+        <div 
+          key={i} 
+          style={{ 
+            width: "100%", 
+            aspectRatio: "1360/1120", // Swapped because of rotation: CAM_H/CAM_W
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            border: "1px solid #555",
+            overflow: "hidden"
+          }}
+        >
+          <canvas 
+            ref={ref} 
+            style={{ 
+              maxWidth: "100%",
+              maxHeight: "100%",
+              transform: "rotate(-90deg)",
+              transformOrigin: "center"
+            }} 
+          />
+        </div>
       ))}
     </div>
   );
