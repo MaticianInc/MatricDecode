@@ -1,10 +1,10 @@
 {
-  "name": "foxglove-studio-h264-extension",
-  "displayName": "H.264 Video Extension",
-  "description": "A Foxglove Studio extension for H.264 video processing and visualization",
-  "publisher": "unknown",
-  "homepage": "",
-  "version": "0.1.0",
+  "name": "MaticRobots",
+  "displayName": "MaticRobots",
+  "description": "MaticRobots",
+  "publisher": "MaticRobots",
+  "homepage": "https://maticrobots.com",
+  "version": "0.0.1",
   "license": "MIT",
   "main": "./dist/extension.js",
   "keywords": [
