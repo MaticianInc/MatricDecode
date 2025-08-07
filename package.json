@@ -1,8 +1,8 @@
 {
-  "name": "MaticRobots",
-  "displayName": "MaticRobots",
-  "description": "MaticRobots",
-  "publisher": "MaticRobots",
+  "name": "MaticDecode",
+  "displayName": "MaticDecode",
+  "description": "An extremely fast H.264 decoder for Foxglove Studio. It can decode any ffmpeg-endoded video format as CompressedVideo.",
+  "publisher": "Matic Robots",
   "homepage": "https://maticrobots.com",
   "version": "0.0.1",
   "license": "MIT",
