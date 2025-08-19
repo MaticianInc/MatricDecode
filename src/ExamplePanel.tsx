@@ -103,7 +103,7 @@ function H264VideoPanel({ context }: { context: PanelExtensionContext }): ReactE
       error: (e) => console.error(e),
     });
     const cfg: VideoDecoderConfig = {
-      codec: "avc1.42E01E",          // Baseline, level 3.0: common for ROS cameras
+      codec: "avc3",          // Baseline, level 3.0: common for ROS cameras
     };
     const tmp = document.createElement("canvas");
     const tctx = tmp.getContext("2d")!;
